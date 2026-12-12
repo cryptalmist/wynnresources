@@ -26,7 +26,7 @@ public final class PackState {
             PackState state = GSON.fromJson(reader, PackState.class);
             return state == null ? new PackState() : state;
         } catch (Exception e) {
-            AutoApply.LOGGER.warn("[wynnresources] Failed to read pack state, starting fresh", e);
+            AutoApply.warn("[wynnresources] Failed to read pack state, starting fresh", e);
             return new PackState();
         }
     }
@@ -38,7 +38,7 @@ public final class PackState {
                 GSON.toJson(this, writer);
             }
         } catch (IOException e) {
-            AutoApply.LOGGER.warn("[wynnresources] Failed to save pack state", e);
+            AutoApply.warn("[wynnresources] Failed to save pack state", e);
         }
     }
 }

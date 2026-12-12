@@ -34,7 +34,7 @@ public final class AutoApplyPackProvider implements RepositorySource {
                     .filter(path -> path.getFileName().toString().endsWith(".zip"))
                     .forEach(path -> loadPack(path, onLoad));
         } catch (Exception e) {
-            AutoApply.LOGGER.warn("[wynnresources] Failed to list cached packs", e);
+            AutoApply.warn("[wynnresources] Failed to list cached packs", e);
         }
     }
 
@@ -56,14 +56,14 @@ public final class AutoApplyPackProvider implements RepositorySource {
                 SELECTION);
 
         if (pack == null) {
-            AutoApply.LOGGER.warn("[wynnresources] Failed to load cached pack {}", fileName);
+            AutoApply.warn("[wynnresources] Failed to load cached pack {}", fileName);
             return;
         }
 
         if (isWynncraftPack(pack)) {
             onLoad.accept(pack);
         } else {
-            AutoApply.LOGGER.warn("[wynnresources] Cached pack {} is not a Wynncraft pack, ignoring", fileName);
+            AutoApply.warn("[wynnresources] Cached pack {} is not a Wynncraft pack, ignoring", fileName);
         }
     }
 

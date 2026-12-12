@@ -33,7 +33,7 @@ public final class AutoApplyService {
         ServerData server = mc.getCurrentServer();
         String address = server != null ? server.ip : "";
         if (!isTargetServer(address)) {
-            AutoApply.LOGGER.info("[wynnresources] Not a target server ({}), clearing preloaded pack", address);
+            AutoApply.log("[wynnresources] Not a target server ({}), clearing preloaded pack", address);
             removePreloadedPack();
             serverHasResourcePack = false;
             return false;
@@ -47,7 +47,7 @@ public final class AutoApplyService {
             state.etag = "";
             state.contentLength = -1;
             state.lastChecked = 0;
-            AutoApply.LOGGER.info("[wynnresources] Captured server pack hash={} required={}", hash, required);
+            AutoApply.log("[wynnresources] Captured server pack hash={} required={}", hash, required);
         }
         state.save();
 
@@ -56,16 +56,16 @@ public final class AutoApplyService {
         boolean selected = isPackSelected(hash);
 
         if (cachedValid && selected && config.autoApply) {
-            AutoApply.LOGGER.info("[wynnresources] Cached pack is already selected, cancelling server pack push");
+            AutoApply.log("[wynnresources] Cached pack is already selected, cancelling server pack push");
             serverHasResourcePack = false;
             return true;
         }
 
         if (!cachedValid) {
-            AutoApply.LOGGER.info("[wynnresources] Pack {} is not cached yet, letting Minecraft download it", hash);
+            AutoApply.log("[wynnresources] Pack {} is not cached yet, letting Minecraft download it", hash);
             PackDownloader.download(url, hash);
         } else if (!selected) {
-            AutoApply.LOGGER.info("[wynnresources] Cached pack {} is available, selecting it for next launch", hash);
+            AutoApply.log("[wynnresources] Cached pack {} is available, selecting it for next launch", hash);
             selectPack(hash, false);
         }
 
@@ -87,16 +87,16 @@ public final class AutoApplyService {
 
         boolean changed = preloadInternal();
         if (!changed) {
-            AutoApply.LOGGER.info("[wynnresources] No preload change after disconnect");
+            AutoApply.log("[wynnresources] No preload change after disconnect");
             return;
         }
 
         if (serverHasResourcePack) {
-            AutoApply.LOGGER.info("[wynnresources] A server pack reload is pending, Minecraft will apply the change");
+            AutoApply.log("[wynnresources] A server pack reload is pending, Minecraft will apply the change");
             return;
         }
 
-        AutoApply.LOGGER.info("[wynnresources] Reloading resource packs to apply the preloaded pack");
+        AutoApply.log("[wynnresources] Reloading resource packs to apply the preloaded pack");
         mc.reloadResourcePacks();
         serverHasResourcePack = false;
     }
@@ -104,7 +104,7 @@ public final class AutoApplyService {
     public void onResourceReloadFinished() {
         if (!config.enabled) return;
         if (isWynncraftPackActive()) {
-            AutoApply.LOGGER.info("[wynnresources] Resource reload finished with the Wynncraft pack active");
+            AutoApply.log("[wynnresources] Resource reload finished with the Wynncraft pack active");
         }
     }
 
@@ -152,7 +152,7 @@ public final class AutoApplyService {
         Pack pack = repository.getPack(AutoApplyPackProvider.PREFIX + state.hash);
         if (pack == null) {
             if (anyRemoved) persist(mc, repository, selected);
-            AutoApply.LOGGER.info("[wynnresources] Cached pack {} is not available to preload", state.hash);
+            AutoApply.log("[wynnresources] Cached pack {} is not available to preload", state.hash);
             return anyRemoved;
         }
 

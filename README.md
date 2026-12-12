@@ -16,6 +16,8 @@ join.
    no resource reload.
 5. On game start, HEADs the stored URL and downloads a newer pack if the
    server's copy changed.
+6. Writes every step to the game log and mirrors it in chat; download progress
+   is shown on the action bar.
 
 ## Config
 

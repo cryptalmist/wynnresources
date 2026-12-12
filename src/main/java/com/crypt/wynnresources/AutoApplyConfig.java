@@ -29,7 +29,7 @@ public final class AutoApplyConfig {
             AutoApplyConfig config = GSON.fromJson(reader, AutoApplyConfig.class);
             return config == null ? new AutoApplyConfig() : config;
         } catch (Exception e) {
-            AutoApply.LOGGER.warn("[wynnresources] Failed to read config, using defaults", e);
+            AutoApply.warn("[wynnresources] Failed to read config, using defaults", e);
             return new AutoApplyConfig();
         }
     }
@@ -41,7 +41,7 @@ public final class AutoApplyConfig {
                 GSON.toJson(this, writer);
             }
         } catch (IOException e) {
-            AutoApply.LOGGER.warn("[wynnresources] Failed to save config", e);
+            AutoApply.warn("[wynnresources] Failed to save config", e);
         }
     }
 }

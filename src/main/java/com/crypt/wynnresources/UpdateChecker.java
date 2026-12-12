@@ -25,7 +25,7 @@ public final class UpdateChecker {
 
                 int code = response.statusCode();
                 if (code >= 400) {
-                    AutoApply.LOGGER.warn(
+                    AutoApply.warn(
                             "[wynnresources] Update check got HTTP {}; the URL may have expired and will be recaptured on the next join",
                             code);
                     return;
@@ -43,14 +43,14 @@ public final class UpdateChecker {
                 state.save();
 
                 if (changed) {
-                    AutoApply.LOGGER.info(
+                    AutoApply.log(
                             "[wynnresources] Pack changed on the server (etag={}, length={}), downloading", etag, length);
                     PackDownloader.downloadAndHash(url);
                 } else {
-                    AutoApply.LOGGER.info("[wynnresources] Pack is up to date (etag={}, length={})", etag, length);
+                    AutoApply.log("[wynnresources] Pack is up to date (etag={}, length={})", etag, length);
                 }
             } catch (Exception e) {
-                AutoApply.LOGGER.warn("[wynnresources] Update check failed: {}", e.toString());
+                AutoApply.warn("[wynnresources] Update check failed: {}", e.toString());
             }
         });
     }
