@@ -133,7 +133,17 @@ public final class AutoApplyService {
             // disabled by the user. Let the next download select it again.
             state.autoSelected = false;
             state.save();
-            AutoApply.info("[wynnresources] No cached pack for {} yet", shortHash(state.hash));
+
+            // Fill the cache at startup from the last captured URL, so the next
+            // join usually does not have to wait for a download.
+            if (state.url != null && !state.url.isBlank()) {
+                AutoApply.info(
+                        "[wynnresources] Cached pack missing; downloading {} in the background",
+                        shortHash(state.hash));
+                PackDownloader.download(state.url, state.hash);
+            } else {
+                AutoApply.info("[wynnresources] No cached pack for {} yet", shortHash(state.hash));
+            }
             return;
         }
 
