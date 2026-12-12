@@ -20,8 +20,9 @@ can reorder, enable or disable.
    and the mod will leave your choice alone.
 6. When Wynncraft updates the pack, the new file is downloaded, verified and
    swapped into the same slot. Old files are pruned automatically.
-7. Logs to the game log; important events are mirrored in chat and download
-   progress uses the action bar.
+7. Logs to the game log; important events appear as short colored chat lines
+   with extra details (hash, URL, file path) shown when you hover them, and
+   download progress uses the action bar.
 
 ## Config
 
@@ -32,7 +33,7 @@ can reorder, enable or disable.
 | `enabled` | `true` | Master switch |
 | `autoApply` | `true` | Keep the cached pack selected and apply updates automatically |
 | `logProgress` | `true` | Show download progress on the action bar |
-| `serverFilter` | `wynncraft.com` | Only act on servers whose address contains this |
+| `serverFilter` | `wynncraft.com` | Only act on pack URLs or servers containing this |
 
 In-game (client): `/wynnresources status`, `/wynnresources enable|disable`,
 `/wynnresources auto|manual`, `/wynnresources apply`.

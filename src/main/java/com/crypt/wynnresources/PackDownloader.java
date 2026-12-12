@@ -1,6 +1,7 @@
 package com.crypt.wynnresources;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -12,10 +13,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Stream;
 
 public final class PackDownloader {
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2, runnable -> {
@@ -31,10 +34,6 @@ public final class PackDownloader {
 
     private PackDownloader() {}
 
-    public static ExecutorService executor() {
-        return EXECUTOR;
-    }
-
     public static void download(String url, String expectedHash) {
         if (url == null || url.isBlank() || expectedHash == null || expectedHash.isBlank()) return;
         if (!IN_PROGRESS.add(expectedHash)) return;
@@ -42,8 +41,10 @@ public final class PackDownloader {
         EXECUTOR.submit(() -> {
             try {
                 Path target = AutoApplyPaths.cachedPack(expectedHash);
+
+                // Already cached and valid: nothing to do. This also keeps joining
+                // quiet, because a valid cache must not look like a fresh download.
                 if (Files.isRegularFile(target) && Sha1.matches(target, expectedHash)) {
-                    AutoApply.service().onPackReady(expectedHash);
                     return;
                 }
 
@@ -53,6 +54,16 @@ public final class PackDownloader {
                 AutoApply.info("[wynnresources] Downloading pack {} from {}", expectedHash, url);
                 if (!fetch(url, temp)) {
                     Files.deleteIfExists(temp);
+
+                    // Fast path for an existing vanilla download. Vanilla stores the
+                    // file under downloads/<id>/<id>/<sha1>; adopt it instead of
+                    // failing when our own request is rejected.
+                    if (adoptVanillaDownload(target, expectedHash)) {
+                        AutoApply.info("[wynnresources] Adopted vanilla download for {}", expectedHash);
+                        AutoApply.service().onPackReady(expectedHash);
+                    } else {
+                        AutoApply.warn("[wynnresources] Could not download pack {}", expectedHash);
+                    }
                     return;
                 }
 
@@ -110,6 +121,35 @@ public final class PackDownloader {
             logProgress(read, total);
         }
         return true;
+    }
+
+    /**
+     * Copies the pack from Minecraft's own download folder when it is already
+     * there. Vanilla puts it at {@code downloads/<id>/<id>/<sha1>}, so the walk
+     * has to go a few levels deep.
+     */
+    private static boolean adoptVanillaDownload(Path target, String expectedHash) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.gameDirectory == null) return false;
+
+        Path downloads = mc.gameDirectory.toPath().resolve("downloads");
+        if (!Files.isDirectory(downloads)) return false;
+
+        try (Stream<Path> paths = Files.walk(downloads, 4)) {
+            Optional<Path> found = paths.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().equalsIgnoreCase(expectedHash))
+                    .filter(path -> Sha1.matches(path, expectedHash))
+                    .findFirst();
+
+            if (found.isEmpty()) return false;
+
+            Files.createDirectories(target.getParent());
+            Files.copy(found.get(), target, StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        } catch (Exception e) {
+            AutoApply.info("[wynnresources] Could not adopt vanilla download: {}", e.toString());
+            return false;
+        }
     }
 
     private static void logProgress(long read, long total) {

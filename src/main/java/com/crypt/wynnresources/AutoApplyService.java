@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -32,10 +33,11 @@ public final class AutoApplyService {
     public boolean onResourcePackPush(UUID id, String url, String hash, boolean required) {
         Minecraft mc = Minecraft.getInstance();
         if (!config.enabled) return false;
+        if (url == null || url.isBlank() || hash == null || hash.isBlank()) return false;
 
-        ServerData server = mc.getCurrentServer();
-        String address = server != null ? server.ip : "";
-        if (!isTargetServer(address)) return false;
+        // Do not depend on mc.getCurrentServer() here: it can still be null when
+        // the push arrives. The pack URL itself identifies Wynncraft reliably.
+        if (!isTargetPack(url, hash)) return false;
 
         String previousHash = state.hash;
         boolean changed = !hash.equals(previousHash) || !url.equals(state.url);
@@ -45,27 +47,25 @@ public final class AutoApplyService {
         state.hash = hash;
         state.save();
 
-        PackCache.prune(hash);
-
         Path cached = AutoApplyPaths.cachedPack(hash);
-        boolean cachedValid = Files.isRegularFile(cached) && Sha1.matches(cached, hash);
+        boolean cachedValid = Files.isRegularFile(cached);
 
         if (changed) {
             AutoApply.info(
                     "[wynnresources] Captured pack hash={} url={} required={}", hash, url, required);
             AutoApply.chat(
-                    "Server pack detected - " + shortHash(hash),
+                    "Wynncraft pack " + shortHash(hash) + " detected",
                     ChatFormatting.GRAY,
                     "Hash: " + hash,
                     "URL: " + url,
                     "Required: " + required,
-                    "The push is answered as already loaded; the mod downloads the pack itself.");
+                    "Server push skipped; the mod manages this pack.");
         }
 
         if (!cachedValid) {
             AutoApply.info("[wynnresources] Downloading pack {} from {}", hash, url);
             AutoApply.chat(
-                    "Downloading pack " + shortHash(hash),
+                    "Downloading Wynncraft pack " + shortHash(hash) + "...",
                     ChatFormatting.YELLOW,
                     "The server push is skipped.",
                     "URL: " + url);
@@ -73,12 +73,16 @@ public final class AutoApplyService {
             return true;
         }
 
-        AutoApply.chat(
-                "Pack " + shortHash(hash) + " ready - server push skipped",
-                ChatFormatting.GREEN,
-                "Hash: " + hash,
-                "URL: " + url,
-                "File: " + cached);
+        if (changed) {
+            AutoApply.chat(
+                    "Wynncraft pack " + shortHash(hash) + " ready",
+                    ChatFormatting.GREEN,
+                    "Hash: " + hash,
+                    "URL: " + url,
+                    "File: " + cached);
+        } else {
+            AutoApply.info("[wynnresources] Pack {} cached; server push skipped", shortHash(hash));
+        }
 
         if (config.autoApply) {
             mc.execute(() -> {
@@ -87,6 +91,10 @@ public final class AutoApplyService {
                 }
             });
         }
+
+        // Verifies the cached file off-thread and repairs it if it is corrupt.
+        // Stays quiet when everything is fine.
+        PackDownloader.download(url, hash);
         return true;
     }
 
@@ -104,6 +112,10 @@ public final class AutoApplyService {
                 selected.remove(current);
                 persist(mc, repository, selected);
             }
+            if (state.autoSelected) {
+                state.autoSelected = false;
+                state.save();
+            }
             return;
         }
 
@@ -115,6 +127,10 @@ public final class AutoApplyService {
                 selected.remove(current);
                 persist(mc, repository, selected);
             }
+            // The cache is gone, so the pack cannot have been deliberately
+            // disabled by the user. Let the next download select it again.
+            state.autoSelected = false;
+            state.save();
             AutoApply.info("[wynnresources] No cached pack for {} yet", shortHash(state.hash));
             return;
         }
@@ -240,8 +256,10 @@ public final class AutoApplyService {
         PackRepository repository = mc.getResourcePackRepository();
         String id = AutoApplyPackProvider.PREFIX + hash;
 
+        boolean reloaded = false;
         if (repository.getPack(id) == null) {
             repository.reload();
+            reloaded = true;
         }
         if (repository.getPack(id) == null) {
             AutoApply.info("[wynnresources] Pack {} is not available to select yet", shortHash(hash));
@@ -256,7 +274,7 @@ public final class AutoApplyService {
                 state.autoSelected = true;
                 state.save();
             }
-            if (selected.get(current).equals(id)) return false;
+            if (selected.get(current).equals(id)) return reloaded;
 
             selected.set(current, id);
             persist(mc, repository, selected);
@@ -312,9 +330,48 @@ public final class AutoApplyService {
         mc.options.save();
     }
 
-    private boolean isTargetServer(String address) {
-        String filter = config.serverFilter == null ? "" : config.serverFilter.toLowerCase(Locale.ROOT);
-        return !filter.isEmpty() && address.toLowerCase(Locale.ROOT).contains(filter);
+    /**
+     * Detects the Wynncraft pack from the push itself, not from the current
+     * server entry. The server address can still be missing when the packet
+     * arrives, while the CDN host is always present in the URL.
+     */
+    private boolean isTargetPack(String url, String hash) {
+        if (!hash.isEmpty() && hash.equalsIgnoreCase(state.hash)) return true;
+
+        String filter = config.serverFilter == null
+                ? ""
+                : config.serverFilter.trim().toLowerCase(Locale.ROOT);
+        String host = hostOf(url);
+        String lowerUrl = url.toLowerCase(Locale.ROOT);
+
+        if (!filter.isEmpty() && (host.contains(filter) || lowerUrl.contains(filter))) {
+            return true;
+        }
+        if (host.equals("wynncraft.com") || host.endsWith(".wynncraft.com")) {
+            return true;
+        }
+
+        String previousHost = hostOf(state.url);
+        if (!previousHost.isEmpty() && previousHost.equals(host)) {
+            return true;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        ServerData server = mc.getCurrentServer();
+        return server != null
+                && !filter.isEmpty()
+                && server.ip.toLowerCase(Locale.ROOT).contains(filter);
+    }
+
+    private static String hostOf(String url) {
+        if (url == null || url.isBlank()) return "";
+
+        try {
+            String host = URI.create(url).getHost();
+            return host == null ? "" : host.toLowerCase(Locale.ROOT);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private static String shortHash(String hash) {
