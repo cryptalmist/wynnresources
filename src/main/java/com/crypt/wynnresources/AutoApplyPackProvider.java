@@ -1,6 +1,5 @@
 package com.crypt.wynnresources;
 
-import net.minecraft.client.resources.server.DownloadedPackSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.FilePackResources;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -41,7 +40,7 @@ public final class AutoApplyPackProvider implements RepositorySource {
     private void loadPack(Path path, Consumer<Pack> onLoad) {
         String fileName = path.getFileName().toString();
         String hash = fileName.substring(0, fileName.length() - 4);
-        if (DownloadedPackSource.tryParseSha1Hash(hash) == null) return;
+        if (!isSha1(hash)) return;
 
         PackLocationInfo location = new PackLocationInfo(
                 PREFIX + hash,
@@ -69,5 +68,15 @@ public final class AutoApplyPackProvider implements RepositorySource {
 
     public static boolean isWynncraftPack(Pack pack) {
         return pack.getDescription().getString().contains("Wynncraft Resource Pack");
+    }
+
+    private static boolean isSha1(String value) {
+        if (value.length() != 40) return false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hex) return false;
+        }
+        return true;
     }
 }
