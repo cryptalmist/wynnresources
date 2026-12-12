@@ -1,4 +1,4 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -17,7 +17,7 @@ import java.util.concurrent.Executors;
 
 public final class PackDownloader {
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2, runnable -> {
-        Thread thread = new Thread(runnable, "autoapply-downloader");
+        Thread thread = new Thread(runnable, "wynnresources-downloader");
         thread.setDaemon(true);
         return thread;
     });
@@ -45,7 +45,7 @@ public final class PackDownloader {
                 Path temp = target.resolveSibling(expectedHash + ".part");
                 Files.createDirectories(temp.getParent());
 
-                AutoApply.LOGGER.info("[autoapply] Downloading pack {} from {}", expectedHash, url);
+                AutoApply.LOGGER.info("[wynnresources] Downloading pack {} from {}", expectedHash, url);
                 if (!fetch(url, temp)) {
                     Files.deleteIfExists(temp);
                     return;
@@ -54,7 +54,7 @@ public final class PackDownloader {
                 String actual = Sha1.of(temp);
                 if (!actual.equalsIgnoreCase(expectedHash)) {
                     AutoApply.LOGGER.warn(
-                            "[autoapply] SHA-1 mismatch (expected {}, got {}), discarding download",
+                            "[wynnresources] SHA-1 mismatch (expected {}, got {}), discarding download",
                             expectedHash,
                             actual);
                     Files.deleteIfExists(temp);
@@ -62,9 +62,9 @@ public final class PackDownloader {
                 }
 
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-                AutoApply.LOGGER.info("[autoapply] Pack cached at {}", target);
+                AutoApply.LOGGER.info("[wynnresources] Pack cached at {}", target);
             } catch (Exception e) {
-                AutoApply.LOGGER.warn("[autoapply] Pack download failed: {}", e.toString());
+                AutoApply.LOGGER.warn("[wynnresources] Pack download failed: {}", e.toString());
             } finally {
                 IN_PROGRESS.remove(expectedHash);
             }
@@ -90,16 +90,16 @@ public final class PackDownloader {
                 Path target = AutoApplyPaths.cachedPack(hash);
                 if (Files.exists(target)) {
                     Files.deleteIfExists(temp);
-                    AutoApply.LOGGER.info("[autoapply] Update check: already have pack {}", hash);
+                    AutoApply.LOGGER.info("[wynnresources] Update check: already have pack {}", hash);
                     return;
                 }
 
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
                 AutoApply.LOGGER.info(
-                        "[autoapply] Update check: downloaded new pack {} (used once the server confirms it)",
+                        "[wynnresources] Update check: downloaded new pack {} (used once the server confirms it)",
                         hash);
             } catch (Exception e) {
-                AutoApply.LOGGER.warn("[autoapply] Update download failed: {}", e.toString());
+                AutoApply.LOGGER.warn("[wynnresources] Update download failed: {}", e.toString());
             } finally {
                 IN_PROGRESS.remove(key);
             }
@@ -114,7 +114,7 @@ public final class PackDownloader {
         HttpResponse<InputStream> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
 
         if (response.statusCode() != 200) {
-            AutoApply.LOGGER.warn("[autoapply] HTTP {} while downloading {}", response.statusCode(), url);
+            AutoApply.LOGGER.warn("[wynnresources] HTTP {} while downloading {}", response.statusCode(), url);
             return false;
         }
 
@@ -143,9 +143,9 @@ public final class PackDownloader {
         if (!AutoApply.config().logProgress) return;
 
         if (total > 0) {
-            AutoApply.LOGGER.info("[autoapply] Downloading... {}% ({}/{})", read * 100 / total, read, total);
+            AutoApply.LOGGER.info("[wynnresources] Downloading... {}% ({}/{})", read * 100 / total, read, total);
         } else {
-            AutoApply.LOGGER.info("[autoapply] Downloading... {} bytes", read);
+            AutoApply.LOGGER.info("[wynnresources] Downloading... {} bytes", read);
         }
     }
 }

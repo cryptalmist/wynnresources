@@ -1,7 +1,7 @@
-package com.crypt.autoapply.command;
+package com.crypt.wynnresources.command;
 
-import com.crypt.autoapply.AutoApply;
-import com.crypt.autoapply.AutoApplyService;
+import com.crypt.wynnresources.AutoApply;
+import com.crypt.wynnresources.AutoApplyService;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -12,7 +12,7 @@ public final class AutoApplyCommand {
 
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommandManager.literal("autoapply")
+                dispatcher.register(ClientCommandManager.literal("wynnresources")
                         .executes(context -> status(context.getSource()))
                         .then(ClientCommandManager.literal("status")
                                 .executes(context -> status(context.getSource())))
@@ -29,38 +29,38 @@ public final class AutoApplyCommand {
     }
 
     private static int status(FabricClientCommandSource source) {
-        source.sendFeedback(Component.literal("[autoapply] " + AutoApply.service().statusLine()));
+        source.sendFeedback(Component.literal("[wynnresources] " + AutoApply.service().statusLine()));
         return 1;
     }
 
     private static int setEnabled(FabricClientCommandSource source, boolean value) {
         AutoApply.config().enabled = value;
         AutoApply.config().save();
-        source.sendFeedback(Component.literal("[autoapply] enabled=" + value));
+        source.sendFeedback(Component.literal("[wynnresources] enabled=" + value));
         return 1;
     }
 
     private static int setAutoApply(FabricClientCommandSource source, boolean value) {
         AutoApply.config().autoApply = value;
         AutoApply.config().save();
-        source.sendFeedback(Component.literal("[autoapply] autoApply=" + value));
+        source.sendFeedback(Component.literal("[wynnresources] autoApply=" + value));
         return 1;
     }
 
     private static int check(FabricClientCommandSource source) {
         AutoApplyService service = AutoApply.service();
         if (AutoApply.state().url.isEmpty()) {
-            source.sendFeedback(Component.literal("[autoapply] No pack URL captured yet - join Wynncraft once."));
+            source.sendFeedback(Component.literal("[wynnresources] No pack URL captured yet - join Wynncraft once."));
             return 0;
         }
         UpdateCheckerAccess.check();
-        source.sendFeedback(Component.literal("[autoapply] Checking the pack URL, see the game log."));
+        source.sendFeedback(Component.literal("[wynnresources] Checking the pack URL, see the game log."));
         return 1;
     }
 
     private static final class UpdateCheckerAccess {
         private static void check() {
-            com.crypt.autoapply.UpdateChecker.checkAsync(AutoApply.state().url, AutoApply.state());
+            com.crypt.wynnresources.UpdateChecker.checkAsync(AutoApply.state().url, AutoApply.state());
         }
     }
 }

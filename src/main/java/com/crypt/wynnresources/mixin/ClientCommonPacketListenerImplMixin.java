@@ -1,6 +1,6 @@
-package com.crypt.autoapply.mixin;
+package com.crypt.wynnresources.mixin;
 
-import com.crypt.autoapply.AutoApply;
+import com.crypt.wynnresources.AutoApply;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;

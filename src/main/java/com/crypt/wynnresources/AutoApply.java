@@ -1,10 +1,10 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class AutoApply {
-    public static final String MOD_ID = "autoapply";
+    public static final String MOD_ID = "wynnresources";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     private static AutoApplyConfig config;
@@ -21,7 +21,7 @@ public final class AutoApply {
         service = new AutoApplyService(config, state);
 
         LOGGER.info(
-                "[autoapply] Loaded (enabled={}, autoApply={}, checkForUpdates={})",
+                "[wynnresources] Loaded (enabled={}, autoApply={}, checkForUpdates={})",
                 config.enabled,
                 config.autoApply,
                 config.checkForUpdates);

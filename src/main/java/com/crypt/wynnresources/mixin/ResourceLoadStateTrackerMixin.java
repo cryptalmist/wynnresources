@@ -1,6 +1,6 @@
-package com.crypt.autoapply.mixin;
+package com.crypt.wynnresources.mixin;
 
-import com.crypt.autoapply.AutoApply;
+import com.crypt.wynnresources.AutoApply;
 import net.minecraft.client.ResourceLoadStateTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

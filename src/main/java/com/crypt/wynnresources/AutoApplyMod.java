@@ -1,6 +1,6 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
-import com.crypt.autoapply.command.AutoApplyCommand;
+import com.crypt.wynnresources.command.AutoApplyCommand;
 import net.fabricmc.api.ClientModInitializer;
 
 public final class AutoApplyMod implements ClientModInitializer {

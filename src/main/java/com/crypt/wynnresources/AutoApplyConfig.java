@@ -1,4 +1,4 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -10,7 +10,7 @@ import java.nio.file.Path;
 
 public final class AutoApplyConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("autoapply.json");
+    private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("wynnresources.json");
 
     public boolean enabled = true;
     public boolean autoApply = true;
@@ -29,7 +29,7 @@ public final class AutoApplyConfig {
             AutoApplyConfig config = GSON.fromJson(reader, AutoApplyConfig.class);
             return config == null ? new AutoApplyConfig() : config;
         } catch (Exception e) {
-            AutoApply.LOGGER.warn("[autoapply] Failed to read config, using defaults", e);
+            AutoApply.LOGGER.warn("[wynnresources] Failed to read config, using defaults", e);
             return new AutoApplyConfig();
         }
     }
@@ -41,7 +41,7 @@ public final class AutoApplyConfig {
                 GSON.toJson(this, writer);
             }
         } catch (IOException e) {
-            AutoApply.LOGGER.warn("[autoapply] Failed to save config", e);
+            AutoApply.LOGGER.warn("[wynnresources] Failed to save config", e);
         }
     }
 }

@@ -1,4 +1,4 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -8,7 +8,7 @@ public final class AutoApplyPaths {
     private AutoApplyPaths() {}
 
     public static Path cacheDir() {
-        return FabricLoader.getInstance().getGameDir().resolve("autoapply");
+        return FabricLoader.getInstance().getGameDir().resolve("wynnresources");
     }
 
     public static Path cachedPack(String hash) {

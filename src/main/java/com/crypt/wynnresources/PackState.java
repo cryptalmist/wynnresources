@@ -1,4 +1,4 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -10,7 +10,7 @@ import java.nio.file.Path;
 
 public final class PackState {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("autoapply-state.json");
+    private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("wynnresources-state.json");
 
     public String packId = "";
     public String url = "";
@@ -26,7 +26,7 @@ public final class PackState {
             PackState state = GSON.fromJson(reader, PackState.class);
             return state == null ? new PackState() : state;
         } catch (Exception e) {
-            AutoApply.LOGGER.warn("[autoapply] Failed to read pack state, starting fresh", e);
+            AutoApply.LOGGER.warn("[wynnresources] Failed to read pack state, starting fresh", e);
             return new PackState();
         }
     }
@@ -38,7 +38,7 @@ public final class PackState {
                 GSON.toJson(this, writer);
             }
         } catch (IOException e) {
-            AutoApply.LOGGER.warn("[autoapply] Failed to save pack state", e);
+            AutoApply.LOGGER.warn("[wynnresources] Failed to save pack state", e);
         }
     }
 }

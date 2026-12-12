@@ -1,4 +1,4 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
 import java.io.IOException;
 import java.io.InputStream;

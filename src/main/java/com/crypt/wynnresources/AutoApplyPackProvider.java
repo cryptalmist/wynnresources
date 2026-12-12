@@ -1,4 +1,4 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
 import net.minecraft.client.resources.server.DownloadedPackSource;
 import net.minecraft.network.chat.Component;
@@ -17,12 +17,12 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 public final class AutoApplyPackProvider implements RepositorySource {
-    public static final String PREFIX = "autoapply_preloaded/";
+    public static final String PREFIX = "wynnresources_preloaded/";
 
     private static final PackSelectionConfig SELECTION =
             new PackSelectionConfig(false, Pack.Position.TOP, false);
     private static final PackSource SOURCE =
-            PackSource.create(component -> component.copy().append(Component.literal(" (Auto Apply)")), true);
+            PackSource.create(component -> component.copy().append(Component.literal(" (WynnResources)")), true);
 
     @Override
     public void loadPacks(Consumer<Pack> onLoad) {
@@ -34,7 +34,7 @@ public final class AutoApplyPackProvider implements RepositorySource {
                     .filter(path -> path.getFileName().toString().endsWith(".zip"))
                     .forEach(path -> loadPack(path, onLoad));
         } catch (Exception e) {
-            AutoApply.LOGGER.warn("[autoapply] Failed to list cached packs", e);
+            AutoApply.LOGGER.warn("[wynnresources] Failed to list cached packs", e);
         }
     }
 
@@ -45,7 +45,7 @@ public final class AutoApplyPackProvider implements RepositorySource {
 
         PackLocationInfo location = new PackLocationInfo(
                 PREFIX + hash,
-                Component.literal("Wynncraft Pack (Auto Apply)"),
+                Component.literal("Wynncraft Pack (WynnResources)"),
                 SOURCE,
                 Optional.empty());
 
@@ -56,14 +56,14 @@ public final class AutoApplyPackProvider implements RepositorySource {
                 SELECTION);
 
         if (pack == null) {
-            AutoApply.LOGGER.warn("[autoapply] Failed to load cached pack {}", fileName);
+            AutoApply.LOGGER.warn("[wynnresources] Failed to load cached pack {}", fileName);
             return;
         }
 
         if (isWynncraftPack(pack)) {
             onLoad.accept(pack);
         } else {
-            AutoApply.LOGGER.warn("[autoapply] Cached pack {} is not a Wynncraft pack, ignoring", fileName);
+            AutoApply.LOGGER.warn("[wynnresources] Cached pack {} is not a Wynncraft pack, ignoring", fileName);
         }
     }
 

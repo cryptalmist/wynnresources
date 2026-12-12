@@ -1,6 +1,6 @@
-package com.crypt.autoapply.mixin;
+package com.crypt.wynnresources.mixin;
 
-import com.crypt.autoapply.AutoApplyPackProvider;
+import com.crypt.wynnresources.AutoApplyPackProvider;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.RepositorySource;
 import org.spongepowered.asm.mixin.Final;

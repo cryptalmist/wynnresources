@@ -1,4 +1,4 @@
-package com.crypt.autoapply;
+package com.crypt.wynnresources;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -26,7 +26,7 @@ public final class UpdateChecker {
                 int code = response.statusCode();
                 if (code >= 400) {
                     AutoApply.LOGGER.warn(
-                            "[autoapply] Update check got HTTP {}; the URL may have expired and will be recaptured on the next join",
+                            "[wynnresources] Update check got HTTP {}; the URL may have expired and will be recaptured on the next join",
                             code);
                     return;
                 }
@@ -44,13 +44,13 @@ public final class UpdateChecker {
 
                 if (changed) {
                     AutoApply.LOGGER.info(
-                            "[autoapply] Pack changed on the server (etag={}, length={}), downloading", etag, length);
+                            "[wynnresources] Pack changed on the server (etag={}, length={}), downloading", etag, length);
                     PackDownloader.downloadAndHash(url);
                 } else {
-                    AutoApply.LOGGER.info("[autoapply] Pack is up to date (etag={}, length={})", etag, length);
+                    AutoApply.LOGGER.info("[wynnresources] Pack is up to date (etag={}, length={})", etag, length);
                 }
             } catch (Exception e) {
-                AutoApply.LOGGER.warn("[autoapply] Update check failed: {}", e.toString());
+                AutoApply.LOGGER.warn("[wynnresources] Update check failed: {}", e.toString());
             }
         });
     }

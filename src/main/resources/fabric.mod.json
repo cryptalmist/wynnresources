@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "autoapply",
+  "id": "wynnresources",
   "version": "${version}",
-  "name": "Auto Apply",
+  "name": "WynnResources",
   "description": "Preloads the Wynncraft resource pack and skips the server pack download/reload.",
   "authors": [
     "crypt"
@@ -12,11 +12,11 @@
   "environment": "client",
   "entrypoints": {
     "client": [
-      "com.crypt.autoapply.AutoApplyMod"
+      "com.crypt.wynnresources.AutoApplyMod"
     ]
   },
   "mixins": [
-    "autoapply.mixins.json"
+    "wynnresources.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.18.4",
