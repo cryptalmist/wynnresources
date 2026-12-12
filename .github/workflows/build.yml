@@ -43,6 +43,7 @@ jobs:
           path: |
             build/libs/*.jar
             !build/libs/*-sources.jar
+            !build/libs/*-dev.jar
           if-no-files-found: error
 
       - name: Release
@@ -51,6 +52,9 @@ jobs:
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: WynnResources v${{ steps.version.outputs.version }}
-          files: build/libs/*.jar
+          files: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+            !build/libs/*-dev.jar
           generate_release_notes: true
           fail_on_unmatched_files: false
