@@ -2,6 +2,10 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
+loom {
+	silentMojangMappingsLicense()
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings loom.officialMojangMappings()
@@ -34,4 +38,3 @@ jar {
 	def projectName = project.name
 	inputs.property "projectName", projectName
 }
-
