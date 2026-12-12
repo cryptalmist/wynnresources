@@ -40,10 +40,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wynnresources-jar
-          path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
-            !build/libs/*-dev.jar
+          path: build/libs/wynnresources-${{ steps.version.outputs.version }}.jar
           if-no-files-found: error
 
       - name: Release
@@ -52,9 +49,6 @@ jobs:
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: WynnResources v${{ steps.version.outputs.version }}
-          files: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
-            !build/libs/*-dev.jar
+          files: build/libs/wynnresources-${{ steps.version.outputs.version }}.jar
           generate_release_notes: true
           fail_on_unmatched_files: false
