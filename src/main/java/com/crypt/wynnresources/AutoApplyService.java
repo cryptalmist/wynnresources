@@ -17,6 +17,8 @@ import java.util.UUID;
 public final class AutoApplyService {
     private final AutoApplyConfig config;
     private final PackState state;
+    /** Set by /wynnresources apply so a manual apply survives the first download. */
+    private boolean manualApplyPending;
 
     public AutoApplyService(AutoApplyConfig config, PackState state) {
         this.config = config;
@@ -192,7 +194,9 @@ public final class AutoApplyService {
 
             // Swap the selection to the new file before pruning the old one, so
             // the currently selected entry is still resolvable during the swap.
-            boolean applied = config.autoApply && ensureSelected(hash);
+            boolean shouldSelect = config.autoApply || manualApplyPending;
+            manualApplyPending = false;
+            boolean applied = shouldSelect && ensureSelected(hash);
             PackCache.prune(hash);
 
             if (applied && mc.level != null) {
@@ -220,6 +224,7 @@ public final class AutoApplyService {
                     "Pack " + shortHash(state.hash) + " is not downloaded yet - downloading it now",
                     ChatFormatting.YELLOW,
                     "URL: " + state.url);
+            manualApplyPending = true;
             PackDownloader.download(state.url, state.hash);
             return;
         }
@@ -326,8 +331,11 @@ public final class AutoApplyService {
 
         repository.setSelected(selected);
 
+        // Store exactly what the repository accepted; it may have dropped ids
+        // that are no longer available.
+        List<String> applied = List.copyOf(repository.getSelectedIds());
         mc.options.resourcePacks.clear();
-        mc.options.resourcePacks.addAll(selected);
+        mc.options.resourcePacks.addAll(applied);
         mc.options.incompatibleResourcePacks.removeIf(id -> id.startsWith(AutoApplyPackProvider.PREFIX));
         mc.options.save();
     }
