@@ -81,7 +81,11 @@ public final class AutoApplyService {
                 "File: " + cached);
 
         if (config.autoApply) {
-            mc.execute(() -> ensureSelected(hash));
+            mc.execute(() -> {
+                if (ensureSelected(hash) && mc.level != null) {
+                    mc.reloadResourcePacks();
+                }
+            });
         }
         return true;
     }
@@ -169,10 +173,13 @@ public final class AutoApplyService {
                     "Hash: " + hash,
                     "URL: " + state.url,
                     "File: " + AutoApplyPaths.cachedPack(hash));
+
+            // Swap the selection to the new file before pruning the old one, so
+            // the currently selected entry is still resolvable during the swap.
+            boolean applied = config.autoApply && ensureSelected(hash);
             PackCache.prune(hash);
 
-            if (!config.autoApply) return;
-            if (ensureSelected(hash) && mc.level != null) {
+            if (applied && mc.level != null) {
                 mc.reloadResourcePacks();
             }
         });
