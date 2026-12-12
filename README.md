@@ -18,6 +18,8 @@ join.
    server's copy changed.
 6. Writes every step to the game log and mirrors it in chat; download progress
    is shown on the action bar.
+7. Cleans the cache after a new download: keeps the pack the server expects and
+   the newest file, removes the rest.
 
 ## Config
 

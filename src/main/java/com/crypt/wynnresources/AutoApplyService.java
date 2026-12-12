@@ -50,6 +50,7 @@ public final class AutoApplyService {
             AutoApply.log("[wynnresources] Captured server pack hash={} required={}", hash, required);
         }
         state.save();
+        PackCache.prune(hash);
 
         Path cached = AutoApplyPaths.cachedPack(hash);
         boolean cachedValid = Files.isRegularFile(cached) && Sha1.matches(cached, hash);

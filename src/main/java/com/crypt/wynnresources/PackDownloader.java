@@ -63,6 +63,7 @@ public final class PackDownloader {
 
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
                 AutoApply.log("[wynnresources] Pack cached at {}", target);
+                PackCache.prune(AutoApply.state().hash);
             } catch (Exception e) {
                 AutoApply.warn("[wynnresources] Pack download failed: {}", e.toString());
             } finally {
@@ -98,6 +99,7 @@ public final class PackDownloader {
                 AutoApply.log(
                         "[wynnresources] Update check: downloaded new pack {} (used once the server confirms it)",
                         hash);
+                PackCache.prune(AutoApply.state().hash);
             } catch (Exception e) {
                 AutoApply.warn("[wynnresources] Update download failed: {}", e.toString());
             } finally {
