@@ -244,8 +244,10 @@ public final class AutoApplyService {
     }
 
     public String statusLine() {
+        boolean cached = !state.hash.isEmpty() && Files.isRegularFile(AutoApplyPaths.cachedPack(state.hash));
         return "enabled=" + config.enabled
                 + " autoApply=" + config.autoApply
+                + " cached=" + cached
                 + " selected=" + isPreloadedPackSelected()
                 + " hash=" + (state.hash.isEmpty() ? "-" : shortHash(state.hash))
                 + " url=" + (state.url.isEmpty() ? "-" : state.url);

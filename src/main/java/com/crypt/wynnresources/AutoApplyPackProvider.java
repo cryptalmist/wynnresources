@@ -44,7 +44,7 @@ public final class AutoApplyPackProvider implements RepositorySource {
 
         PackLocationInfo location = new PackLocationInfo(
                 PREFIX + hash,
-                Component.literal("Wynncraft Pack (WynnResources)"),
+                Component.literal("Wynncraft Pack"),
                 SOURCE,
                 Optional.empty());
 
