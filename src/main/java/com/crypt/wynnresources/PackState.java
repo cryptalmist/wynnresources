@@ -15,9 +15,8 @@ public final class PackState {
     public String packId = "";
     public String url = "";
     public String hash = "";
-    public String etag = "";
-    public long contentLength = -1;
-    public long lastChecked = 0;
+    /** True once the pack has been put in the selected list. Lets a manual "off" stick. */
+    public boolean autoSelected = false;
 
     public static PackState load() {
         if (!Files.isRegularFile(PATH)) return new PackState();

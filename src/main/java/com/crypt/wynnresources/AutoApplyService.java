@@ -1,5 +1,6 @@
 package com.crypt.wynnresources;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.server.packs.repository.Pack;
@@ -15,158 +16,264 @@ import java.util.UUID;
 public final class AutoApplyService {
     private final AutoApplyConfig config;
     private final PackState state;
-    private boolean serverHasResourcePack = false;
 
     public AutoApplyService(AutoApplyConfig config, PackState state) {
         this.config = config;
         this.state = state;
-
-        if (config.enabled && config.checkForUpdates && !state.url.isEmpty()) {
-            UpdateChecker.checkAsync(state.url, state);
-        }
     }
 
+    /**
+     * Called when the server pushes its resource pack.
+     *
+     * @return true when the push must be cancelled, which is always the case for
+     *     a target server: the server is simply told the pack is already loaded,
+     *     while the actual pack file is downloaded and managed by this mod.
+     */
     public boolean onResourcePackPush(UUID id, String url, String hash, boolean required) {
         Minecraft mc = Minecraft.getInstance();
         if (!config.enabled) return false;
 
         ServerData server = mc.getCurrentServer();
         String address = server != null ? server.ip : "";
-        if (!isTargetServer(address)) {
-            AutoApply.log("[wynnresources] Not a target server ({}), clearing preloaded pack", address);
-            removePreloadedPack();
-            serverHasResourcePack = false;
-            return false;
-        }
+        if (!isTargetServer(address)) return false;
 
-        boolean changed = !hash.equals(state.hash) || !url.equals(state.url);
+        String previousHash = state.hash;
+        boolean changed = !hash.equals(previousHash) || !url.equals(state.url);
+
         state.packId = id.toString();
         state.url = url;
         state.hash = hash;
-        if (changed) {
-            state.etag = "";
-            state.contentLength = -1;
-            state.lastChecked = 0;
-            AutoApply.log("[wynnresources] Captured server pack hash={} required={}", hash, required);
-        }
         state.save();
+
         PackCache.prune(hash);
 
         Path cached = AutoApplyPaths.cachedPack(hash);
         boolean cachedValid = Files.isRegularFile(cached) && Sha1.matches(cached, hash);
-        boolean selected = isPackSelected(hash);
 
-        if (cachedValid && selected && config.autoApply) {
-            AutoApply.log("[wynnresources] Cached pack is already selected, cancelling server pack push");
-            serverHasResourcePack = false;
-            return true;
+        if (changed) {
+            AutoApply.info(
+                    "[wynnresources] Captured pack hash={} url={} required={}", hash, url, required);
+            AutoApply.chat(
+                    "Server pack detected - " + shortHash(hash),
+                    ChatFormatting.GRAY,
+                    "Hash: " + hash,
+                    "URL: " + url,
+                    "Required: " + required,
+                    "The push is answered as already loaded; the mod downloads the pack itself.");
         }
 
         if (!cachedValid) {
-            AutoApply.log("[wynnresources] Pack {} is not cached yet, letting Minecraft download it", hash);
+            AutoApply.info("[wynnresources] Downloading pack {} from {}", hash, url);
+            AutoApply.chat(
+                    "Downloading pack " + shortHash(hash),
+                    ChatFormatting.YELLOW,
+                    "The server push is skipped.",
+                    "URL: " + url);
             PackDownloader.download(url, hash);
-        } else if (!selected) {
-            AutoApply.log("[wynnresources] Cached pack {} is available, selecting it for next launch", hash);
-            selectPack(hash, false);
+            return true;
         }
 
-        serverHasResourcePack = true;
-        return false;
+        AutoApply.chat(
+                "Pack " + shortHash(hash) + " ready - server push skipped",
+                ChatFormatting.GREEN,
+                "Hash: " + hash,
+                "URL: " + url,
+                "File: " + cached);
+
+        if (config.autoApply) {
+            mc.execute(() -> ensureSelected(hash));
+        }
+        return true;
     }
 
+    /** Runs once at startup, after Minecraft loaded the saved resource pack list. */
     public void preload() {
-        if (!config.enabled) return;
-        preloadInternal();
-    }
-
-    public void onServerPackCleared() {
         if (!config.enabled) return;
 
         Minecraft mc = Minecraft.getInstance();
         PackRepository repository = mc.getResourcePackRepository();
-        repository.reload();
+        List<String> selected = new ArrayList<>(repository.getSelectedIds());
+        int current = indexOfPreloaded(selected);
 
-        boolean changed = preloadInternal();
-        if (!changed) {
-            AutoApply.log("[wynnresources] No preload change after disconnect");
+        if (state.hash.isEmpty()) {
+            if (current >= 0) {
+                selected.remove(current);
+                persist(mc, repository, selected);
+            }
             return;
         }
 
-        if (serverHasResourcePack) {
-            AutoApply.log("[wynnresources] A server pack reload is pending, Minecraft will apply the change");
+        String id = AutoApplyPackProvider.PREFIX + state.hash;
+        Path cached = AutoApplyPaths.cachedPack(state.hash);
+
+        if (!Files.isRegularFile(cached)) {
+            if (current >= 0) {
+                selected.remove(current);
+                persist(mc, repository, selected);
+            }
+            AutoApply.info("[wynnresources] No cached pack for {} yet", shortHash(state.hash));
             return;
         }
 
-        AutoApply.log("[wynnresources] Reloading resource packs to apply the preloaded pack");
+        if (repository.getPack(id) == null) {
+            repository.reload();
+        }
+        if (repository.getPack(id) == null) {
+            if (current >= 0) {
+                selected.remove(current);
+                persist(mc, repository, selected);
+            }
+            AutoApply.info("[wynnresources] Cached pack {} is not readable", shortHash(state.hash));
+            return;
+        }
+
+        if (current >= 0) {
+            // The saved list still points at an older hash: keep the exact slot the
+            // user chose and swap the id.
+            if (!selected.get(current).equals(id)) {
+                selected.set(current, id);
+                persist(mc, repository, selected);
+            }
+            if (!state.autoSelected) {
+                state.autoSelected = true;
+                state.save();
+            }
+            AutoApply.info("[wynnresources] Keeping pack {} in its saved position", shortHash(state.hash));
+            return;
+        }
+
+        // No entry in the list. Only add it the first time; if the user removed it
+        // from the selected list, respect that and leave it disabled.
+        if (state.autoSelected || !config.autoApply) return;
+
+        selected.add(Math.min(vanillaPosition(repository, selected), selected.size()), id);
+        state.autoSelected = true;
+        state.save();
+        persist(mc, repository, selected);
+        AutoApply.info("[wynnresources] Added pack {} above the vanilla pack", shortHash(state.hash));
+    }
+
+    /** Called after the pack file finished downloading. */
+    public void onPackReady(String hash) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+
+        mc.execute(() -> {
+            if (!config.enabled) return;
+            if (!hash.equals(state.hash)) return;
+
+            AutoApply.info("[wynnresources] Pack {} downloaded", hash);
+            AutoApply.chat(
+                    "Pack " + shortHash(hash) + " downloaded",
+                    ChatFormatting.GREEN,
+                    "Hash: " + hash,
+                    "URL: " + state.url,
+                    "File: " + AutoApplyPaths.cachedPack(hash));
+            PackCache.prune(hash);
+
+            if (!config.autoApply) return;
+            if (ensureSelected(hash) && mc.level != null) {
+                mc.reloadResourcePacks();
+            }
+        });
+    }
+
+    /** Selects the cached pack again, keeping its current slot when possible. */
+    public void applyNow() {
+        if (state.hash.isEmpty()) {
+            AutoApply.warn("No pack captured yet - join Wynncraft once first");
+            return;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        PackRepository repository = mc.getResourcePackRepository();
+        String id = AutoApplyPackProvider.PREFIX + state.hash;
+
+        if (repository.getPack(id) == null) {
+            repository.reload();
+        }
+        if (repository.getPack(id) == null) {
+            AutoApply.chat(
+                    "Pack " + shortHash(state.hash) + " is not downloaded yet - downloading it now",
+                    ChatFormatting.YELLOW,
+                    "URL: " + state.url);
+            PackDownloader.download(state.url, state.hash);
+            return;
+        }
+
+        List<String> selected = new ArrayList<>(repository.getSelectedIds());
+        selected.removeIf(entry -> entry.startsWith(AutoApplyPackProvider.PREFIX));
+        selected.add(Math.min(vanillaPosition(repository, selected), selected.size()), id);
+        state.autoSelected = true;
+        state.save();
+        persist(mc, repository, selected);
         mc.reloadResourcePacks();
-        serverHasResourcePack = false;
+        AutoApply.chat(
+                "Pack " + shortHash(state.hash) + " applied",
+                ChatFormatting.GREEN,
+                "Hash: " + state.hash,
+                "URL: " + state.url);
     }
 
-    public void onResourceReloadFinished() {
-        if (!config.enabled) return;
-        if (isWynncraftPackActive()) {
-            AutoApply.log("[wynnresources] Resource reload finished with the Wynncraft pack active");
-        }
-    }
-
-    public boolean isWynncraftPackActive() {
-        return Minecraft.getInstance().getResourcePackRepository().getSelectedPacks().stream()
-                .anyMatch(AutoApplyPackProvider::isWynncraftPack);
+    public boolean isPreloadedPackSelected() {
+        return Minecraft.getInstance().getResourcePackRepository().getSelectedIds()
+                .contains(AutoApplyPackProvider.PREFIX + state.hash);
     }
 
     public String statusLine() {
         return "enabled=" + config.enabled
                 + " autoApply=" + config.autoApply
-                + " hash=" + (state.hash.isEmpty() ? "-" : state.hash)
+                + " selected=" + isPreloadedPackSelected()
+                + " hash=" + (state.hash.isEmpty() ? "-" : shortHash(state.hash))
                 + " url=" + (state.url.isEmpty() ? "-" : state.url);
     }
 
-    private boolean isTargetServer(String address) {
-        String filter = config.serverFilter == null ? "" : config.serverFilter.toLowerCase(Locale.ROOT);
-        return !filter.isEmpty() && address.toLowerCase(Locale.ROOT).contains(filter);
-    }
-
-    private boolean isPackSelected(String hash) {
-        return Minecraft.getInstance().getResourcePackRepository().getSelectedIds()
-                .contains(AutoApplyPackProvider.PREFIX + hash);
-    }
-
-    private boolean preloadInternal() {
+    private boolean ensureSelected(String hash) {
         Minecraft mc = Minecraft.getInstance();
         PackRepository repository = mc.getResourcePackRepository();
-        List<String> selected = new ArrayList<>(repository.getSelectedIds());
+        String id = AutoApplyPackProvider.PREFIX + hash;
 
-        int previousPosition = -1;
+        if (repository.getPack(id) == null) {
+            repository.reload();
+        }
+        if (repository.getPack(id) == null) {
+            AutoApply.info("[wynnresources] Pack {} is not available to select yet", shortHash(hash));
+            return false;
+        }
+
+        List<String> selected = new ArrayList<>(repository.getSelectedIds());
+        int current = indexOfPreloaded(selected);
+
+        if (current >= 0) {
+            if (!state.autoSelected) {
+                state.autoSelected = true;
+                state.save();
+            }
+            if (selected.get(current).equals(id)) return false;
+
+            selected.set(current, id);
+            persist(mc, repository, selected);
+            return true;
+        }
+
+        // The user removed the pack from the selected list earlier; keep it off.
+        if (state.autoSelected) return false;
+
+        selected.add(Math.min(vanillaPosition(repository, selected), selected.size()), id);
+        state.autoSelected = true;
+        state.save();
+        persist(mc, repository, selected);
+        AutoApply.info("[wynnresources] Selected pack {} above the vanilla pack", shortHash(hash));
+        return true;
+    }
+
+    private int indexOfPreloaded(List<String> selected) {
         for (int i = 0; i < selected.size(); i++) {
             if (selected.get(i).startsWith(AutoApplyPackProvider.PREFIX)) {
-                previousPosition = i;
-                break;
+                return i;
             }
         }
-        boolean anyRemoved = selected.removeIf(id -> id.startsWith(AutoApplyPackProvider.PREFIX));
-
-        if (state.hash.isEmpty()) {
-            if (anyRemoved) persist(mc, repository, selected);
-            return anyRemoved;
-        }
-
-        Pack pack = repository.getPack(AutoApplyPackProvider.PREFIX + state.hash);
-        if (pack == null) {
-            if (anyRemoved) persist(mc, repository, selected);
-            AutoApply.log("[wynnresources] Cached pack {} is not available to preload", state.hash);
-            return anyRemoved;
-        }
-
-        int position = vanillaPosition(repository, selected);
-        if (previousPosition > position) {
-            position = previousPosition;
-        }
-        position = Math.max(0, Math.min(position, selected.size()));
-        selected.add(position, pack.getId());
-
-        if (selected.equals(List.copyOf(repository.getSelectedIds()))) return false;
-        persist(mc, repository, selected);
-        return true;
+        return -1;
     }
 
     /**
@@ -187,41 +294,23 @@ public final class AutoApplyService {
         return lastRequired + 1;
     }
 
-    private boolean selectPack(String hash, boolean reload) {
-        Minecraft mc = Minecraft.getInstance();
-        PackRepository repository = mc.getResourcePackRepository();
-        String id = AutoApplyPackProvider.PREFIX + hash;
-
-        if (repository.getPack(id) == null) {
-            repository.reload();
-        }
-        if (repository.getPack(id) == null) return false;
-
-        List<String> selected = new ArrayList<>(repository.getSelectedIds());
-        selected.removeIf(entry -> entry.startsWith(AutoApplyPackProvider.PREFIX));
-        selected.add(Math.min(vanillaPosition(repository, selected), selected.size()), id);
-        persist(mc, repository, selected);
-
-        if (reload) {
-            mc.reloadResourcePacks();
-        }
-        return true;
-    }
-
-    private void removePreloadedPack() {
-        Minecraft mc = Minecraft.getInstance();
-        PackRepository repository = mc.getResourcePackRepository();
-        List<String> selected = new ArrayList<>(repository.getSelectedIds());
-        if (!selected.removeIf(id -> id.startsWith(AutoApplyPackProvider.PREFIX))) return;
-        persist(mc, repository, selected);
-    }
-
     private void persist(Minecraft mc, PackRepository repository, List<String> selected) {
+        if (selected.equals(List.copyOf(repository.getSelectedIds()))) return;
+
         repository.setSelected(selected);
 
         mc.options.resourcePacks.clear();
         mc.options.resourcePacks.addAll(selected);
         mc.options.incompatibleResourcePacks.removeIf(id -> id.startsWith(AutoApplyPackProvider.PREFIX));
         mc.options.save();
+    }
+
+    private boolean isTargetServer(String address) {
+        String filter = config.serverFilter == null ? "" : config.serverFilter.toLowerCase(Locale.ROOT);
+        return !filter.isEmpty() && address.toLowerCase(Locale.ROOT).contains(filter);
+    }
+
+    private static String shortHash(String hash) {
+        return hash.length() > 8 ? hash.substring(0, 8) : hash;
     }
 }

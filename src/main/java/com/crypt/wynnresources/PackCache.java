@@ -44,7 +44,7 @@ public final class PackCache {
 
                 try {
                     if (Files.deleteIfExists(pack)) {
-                        AutoApply.log("[wynnresources] Removed old cached pack {}", name);
+                        AutoApply.info("[wynnresources] Removed old cached pack {}", name);
                     }
                 } catch (IOException e) {
                     AutoApply.LOGGER.warn("[wynnresources] Could not remove cached pack {}", name, e);
@@ -56,7 +56,7 @@ public final class PackCache {
                 String name = file.getFileName().toString();
                 if (name.endsWith(".part") && now - lastModified(file) > PART_MAX_AGE_MS) {
                     Files.deleteIfExists(file);
-                    AutoApply.log("[wynnresources] Removed stale partial download {}", name);
+                    AutoApply.info("[wynnresources] Removed stale partial download {}", name);
                 }
             }
         } catch (IOException e) {

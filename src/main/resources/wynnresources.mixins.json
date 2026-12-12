@@ -6,8 +6,7 @@
   "client": [
     "ClientCommonPacketListenerImplMixin",
     "MinecraftMixin",
-    "PackRepositoryMixin",
-    "ResourceLoadStateTrackerMixin"
+    "PackRepositoryMixin"
   ],
   "injectors": {
     "defaultRequire": 1

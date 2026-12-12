@@ -1,5 +1,7 @@
 package com.crypt.wynnresources;
 
+import net.fabricmc.loader.api.FabricLoader;
+
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
@@ -40,12 +42,15 @@ public final class PackDownloader {
         EXECUTOR.submit(() -> {
             try {
                 Path target = AutoApplyPaths.cachedPack(expectedHash);
-                if (Files.isRegularFile(target) && Sha1.matches(target, expectedHash)) return;
+                if (Files.isRegularFile(target) && Sha1.matches(target, expectedHash)) {
+                    AutoApply.service().onPackReady(expectedHash);
+                    return;
+                }
 
                 Path temp = target.resolveSibling(expectedHash + ".part");
                 Files.createDirectories(temp.getParent());
 
-                AutoApply.log("[wynnresources] Downloading pack {} from {}", expectedHash, url);
+                AutoApply.info("[wynnresources] Downloading pack {} from {}", expectedHash, url);
                 if (!fetch(url, temp)) {
                     Files.deleteIfExists(temp);
                     return;
@@ -62,8 +67,8 @@ public final class PackDownloader {
                 }
 
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-                AutoApply.log("[wynnresources] Pack cached at {}", target);
-                PackCache.prune(AutoApply.state().hash);
+                AutoApply.info("[wynnresources] Pack cached at {}", target);
+                AutoApply.service().onPackReady(expectedHash);
             } catch (Exception e) {
                 AutoApply.warn("[wynnresources] Pack download failed: {}", e.toString());
             } finally {
@@ -72,45 +77,11 @@ public final class PackDownloader {
         });
     }
 
-    public static void downloadAndHash(String url) {
-        if (url == null || url.isBlank()) return;
-        String key = "update:" + url;
-        if (!IN_PROGRESS.add(key)) return;
-
-        EXECUTOR.submit(() -> {
-            try {
-                Path temp = AutoApplyPaths.cacheDir().resolve("update.part");
-                Files.createDirectories(temp.getParent());
-
-                if (!fetch(url, temp)) {
-                    Files.deleteIfExists(temp);
-                    return;
-                }
-
-                String hash = Sha1.of(temp);
-                Path target = AutoApplyPaths.cachedPack(hash);
-                if (Files.exists(target)) {
-                    Files.deleteIfExists(temp);
-                    AutoApply.log("[wynnresources] Update check: already have pack {}", hash);
-                    return;
-                }
-
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-                AutoApply.log(
-                        "[wynnresources] Update check: downloaded new pack {} (used once the server confirms it)",
-                        hash);
-                PackCache.prune(AutoApply.state().hash);
-            } catch (Exception e) {
-                AutoApply.warn("[wynnresources] Update download failed: {}", e.toString());
-            } finally {
-                IN_PROGRESS.remove(key);
-            }
-        });
-    }
-
     private static boolean fetch(String url, Path destination) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofMinutes(5))
+                .header("User-Agent", userAgent())
+                .header("Accept", "*/*")
                 .GET()
                 .build();
         HttpResponse<InputStream> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
@@ -149,5 +120,17 @@ public final class PackDownloader {
         } else {
             AutoApply.progress("[wynnresources] Downloading... {} bytes", read);
         }
+    }
+
+    /**
+     * Wynncraft's CDN rejects requests without a Minecraft user-agent, and so does
+     * vanilla's own pack downloader, so mirror the header it sends.
+     */
+    private static String userAgent() {
+        String version = FabricLoader.getInstance()
+                .getModContainer("minecraft")
+                .map(container -> container.getMetadata().getVersion().getFriendlyString())
+                .orElse("1.21.11");
+        return "Minecraft Java/" + version;
     }
 }
