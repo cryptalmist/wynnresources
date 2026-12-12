@@ -157,16 +157,9 @@ public final class AutoApplyService {
             return anyRemoved;
         }
 
-        int position = previousPosition;
-        if (position < 0) {
-            int lastRequired = -1;
-            for (int i = 0; i < selected.size(); i++) {
-                Pack other = repository.getPack(selected.get(i));
-                if (other != null && other.isRequired()) {
-                    lastRequired = i;
-                }
-            }
-            position = lastRequired + 1;
+        int position = vanillaPosition(selected);
+        if (previousPosition > position) {
+            position = previousPosition;
         }
         position = Math.max(0, Math.min(position, selected.size()));
         selected.add(position, pack.getId());
@@ -174,6 +167,15 @@ public final class AutoApplyService {
         if (selected.equals(List.copyOf(repository.getSelectedIds()))) return false;
         persist(mc, repository, selected);
         return true;
+    }
+
+    /**
+     * Index right above the vanilla pack, so custom packs ordered above it keep
+     * overriding the Wynncraft pack.
+     */
+    private int vanillaPosition(List<String> selected) {
+        int vanilla = selected.indexOf("vanilla");
+        return vanilla < 0 ? 0 : vanilla + 1;
     }
 
     private boolean selectPack(String hash, boolean reload) {
@@ -188,7 +190,7 @@ public final class AutoApplyService {
 
         List<String> selected = new ArrayList<>(repository.getSelectedIds());
         selected.removeIf(entry -> entry.startsWith(AutoApplyPackProvider.PREFIX));
-        selected.add(id);
+        selected.add(Math.min(vanillaPosition(selected), selected.size()), id);
         persist(mc, repository, selected);
 
         if (reload) {

@@ -10,7 +10,8 @@ join.
    hash in `config/wynnresources-state.json`.
 2. Downloads the pack in the background to `wynnresources/<sha1>.zip` (game dir).
 3. Exposes cached packs to Minecraft's pack repository and keeps the known one
-   selected at startup.
+   selected at startup, directly above the vanilla pack so any pack you place
+   higher still overrides it.
 4. If the server pushes the pack again and the matching cached pack is already
    selected, cancels the push and replies `SUCCESSFULLY_LOADED` - no download,
    no resource reload.

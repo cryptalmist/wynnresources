@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -29,6 +29,10 @@ jobs:
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
 
+      - name: Read version
+        id: version
+        run: echo "version=$(grep '^version=' gradle.properties | cut -d= -f2 | tr -d '\r')" >> "$GITHUB_OUTPUT"
+
       - name: Build
         run: ./gradlew build --stacktrace
 
@@ -36,5 +40,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wynnresources-jar
-          path: build/libs/*.jar
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
           if-no-files-found: error
+
+      - name: Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: WynnResources v${{ steps.version.outputs.version }}
+          files: build/libs/*.jar
+          generate_release_notes: true
+          fail_on_unmatched_files: false
