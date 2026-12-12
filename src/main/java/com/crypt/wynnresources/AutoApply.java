@@ -129,7 +129,7 @@ public final class AutoApply {
         if (mc == null) return;
 
         mc.execute(() -> {
-            if (mc.player == null || mc.gui == null) return;
+            if (mc.gui == null) return;
             mc.gui.getChat().addMessage(prefixed(message));
         });
     }

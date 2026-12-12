@@ -209,7 +209,7 @@ public final class AutoApplyService {
             boolean applied = shouldSelect && ensureSelected(hash);
             PackCache.prune(hash);
 
-            if (applied && mc.level != null) {
+            if (applied) {
                 mc.reloadResourcePacks();
             }
         });
