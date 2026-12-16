@@ -4,8 +4,8 @@ A small Fabric client mod that keeps the Wynncraft resource pack cached, so the
 server never has to push it and the pack behaves like a normal resource pack you
 can reorder, enable or disable.
 
-> **AI-assisted project:** this mod was written with AI coding tools. See the
-> [AI disclaimer](#ai-disclaimer) before using it.
+> **Made with AI assistance.** Reviewed and tested by the maintainer, but
+> provided as-is, without warranty — use at your own risk.
 
 ## Why this exists
 
@@ -108,19 +108,3 @@ In-game (client):
 - `/wynnresources autoclean on|off`
 - `/wynnresources keep <count>` — how many old versions auto-clean keeps
 - `/wynnresources log` — print the log file path
-
-## AI disclaimer
-
-This project was developed with AI coding assistance. The code was generated and
-iteratively reviewed and tested by the maintainer, but AI output can still be
-wrong, incomplete or insecure.
-
-- Use it at your own risk. It comes with no warranty, express or implied.
-- Read the source before running it. The mod downloads a remote file and writes
-  it into your game directory; the file is verified against the SHA-1 hash
-  advertised by the server, but that hash is still server-supplied.
-- Back up anything you care about before installing.
-- This is not an official Wynncraft, Wynntils, Mojang or Fabric project, and it
-  is not affiliated with or endorsed by any of them.
-- Treat the code as a starting point rather than a security audit. Bug reports
-  and fixes are welcome.
