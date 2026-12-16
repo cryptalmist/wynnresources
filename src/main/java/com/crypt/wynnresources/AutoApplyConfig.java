@@ -14,6 +14,7 @@ public final class AutoApplyConfig {
 
     public boolean enabled = true;
     public boolean autoApply = true;
+    /** Show the download toast and write progress lines to the mod log. */
     public boolean logProgress = true;
     public String serverFilter = "wynncraft.com";
     /** Delete old cached pack versions automatically. */

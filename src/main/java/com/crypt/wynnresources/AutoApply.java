@@ -134,20 +134,6 @@ public final class AutoApply {
         send(message.withStyle(color));
     }
 
-    /** Logs progress to the game log and shows it on the action bar instead of spamming chat. */
-    public static void progress(String message, Object... args) {
-        String formatted = format(message, args);
-        LOGGER.info(formatted);
-        appendFile("INFO", formatted, null);
-
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null) return;
-        mc.execute(() -> {
-            if (mc.player == null || mc.gui == null) return;
-            mc.gui.setOverlayMessage(Component.literal(formatted).withStyle(ChatFormatting.GOLD), false);
-        });
-    }
-
     /**
      * Appends to {@code wynnresources/wynnresources.log}. Failures here are
      * ignored on purpose: logging must never break the mod.

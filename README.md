@@ -22,9 +22,9 @@ can reorder, enable or disable.
 6. When Wynncraft updates the pack, the new file is downloaded, verified and
    swapped into the same slot. Old versions are cleaned up after the switch, so
    the stale entry also disappears from the resource pack screen immediately.
-7. Download progress is shown like vanilla: a toast in the corner plus the
-   action bar. Important events appear as short colored chat lines with extra
-   details (hash, URL, file path) shown when you hover them.
+7. Download progress is shown as a vanilla-style toast in the corner. Important
+   events appear as short colored chat lines with extra details (hash, URL,
+   file path) shown when you hover them.
 8. Everything is also written to `wynnresources/wynnresources.log` next to the
    cached packs (rotated at 2 MB to `wynnresources.log.1`).
 
@@ -36,7 +36,7 @@ can reorder, enable or disable.
 |---|---|---|
 | `enabled` | `true` | Master switch |
 | `autoApply` | `true` | Keep the cached pack selected and apply updates automatically |
-| `logProgress` | `true` | Show download progress as a toast and on the action bar |
+| `logProgress` | `true` | Show the download toast and progress lines in the mod log |
 | `serverFilter` | `wynncraft.com` | Only act on pack URLs or servers containing this |
 | `autoCleanCache` | `true` | Delete old cached packs automatically after an update |
 | `cacheKeepOld` | `0` | How many older pack versions to keep when auto-cleaning (`0` = only the current one) |

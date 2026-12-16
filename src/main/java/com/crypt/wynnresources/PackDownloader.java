@@ -163,9 +163,9 @@ public final class PackDownloader {
 
         PackToast.progress(read, total);
         if (total > 0) {
-            AutoApply.progress("[wynnresources] Downloading... {}% ({}/{})", read * 100 / total, read, total);
+            AutoApply.info("[wynnresources] Downloading... {}% ({}/{})", read * 100 / total, read, total);
         } else {
-            AutoApply.progress("[wynnresources] Downloading... {} bytes", read);
+            AutoApply.info("[wynnresources] Downloading... {} bytes", read);
         }
     }
 
