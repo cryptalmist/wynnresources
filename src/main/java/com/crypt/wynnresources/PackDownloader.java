@@ -52,6 +52,7 @@ public final class PackDownloader {
                 Files.createDirectories(temp.getParent());
 
                 AutoApply.info("[wynnresources] Downloading pack {} from {}", expectedHash, url);
+                PackToast.start();
                 if (!fetch(url, temp)) {
                     Files.deleteIfExists(temp);
 
@@ -60,9 +61,11 @@ public final class PackDownloader {
                     // failing when our own request is rejected.
                     if (adoptVanillaDownload(target, expectedHash)) {
                         AutoApply.info("[wynnresources] Adopted vanilla download for {}", expectedHash);
+                        PackToast.complete(expectedHash);
                         AutoApply.service().onPackReady(expectedHash);
                     } else {
                         AutoApply.warn("[wynnresources] Could not download pack {}", expectedHash);
+                        PackToast.failed();
                     }
                     return;
                 }
@@ -74,14 +77,17 @@ public final class PackDownloader {
                             expectedHash,
                             actual);
                     Files.deleteIfExists(temp);
+                    PackToast.failed();
                     return;
                 }
 
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
                 AutoApply.info("[wynnresources] Pack cached at {}", target);
+                PackToast.complete(expectedHash);
                 AutoApply.service().onPackReady(expectedHash);
             } catch (Exception e) {
                 AutoApply.warn("[wynnresources] Pack download failed: {}", e.toString());
+                PackToast.failed();
             } finally {
                 IN_PROGRESS.remove(expectedHash);
             }
@@ -155,6 +161,7 @@ public final class PackDownloader {
     private static void logProgress(long read, long total) {
         if (!AutoApply.config().logProgress) return;
 
+        PackToast.progress(read, total);
         if (total > 0) {
             AutoApply.progress("[wynnresources] Downloading... {}% ({}/{})", read * 100 / total, read, total);
         } else {

@@ -8,11 +8,24 @@ import net.minecraft.network.chat.MutableComponent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 
 public final class AutoApply {
     public static final String MOD_ID = "wynnresources";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final long LOG_MAX_BYTES = 2L * 1024 * 1024;
+    private static final Object LOG_LOCK = new Object();
 
     private static AutoApplyConfig config;
     private static PackState state;
@@ -27,7 +40,10 @@ public final class AutoApply {
         state = PackState.load();
         service = new AutoApplyService(config, state);
 
-        LOGGER.info("[wynnresources] Loaded (enabled={}, autoApply={})", config.enabled, config.autoApply);
+        info("[wynnresources] Loaded (enabled={}, autoApply={}, autoClean={}, keepOld={})",
+                config.enabled, config.autoApply, config.autoCleanCache, config.cacheKeepOld);
+        info("[wynnresources] Cache: {}", AutoApplyPaths.cacheDir());
+        info("[wynnresources] Log:   {}", AutoApplyPaths.logFile());
     }
 
     public static synchronized AutoApplyService service() {
@@ -45,22 +61,24 @@ public final class AutoApply {
         return state;
     }
 
-    /** Logs to the game log only, without spamming chat. */
+    /** Logs to the game log and to the mod's own log file. */
     public static void info(String message, Object... args) {
-        LOGGER.info(format(message, args));
+        String formatted = format(message, args);
+        LOGGER.info(formatted);
+        appendFile("INFO", formatted, null);
     }
 
     /** Logs to the game log and to chat in grey. */
     public static void log(String message, Object... args) {
         String formatted = format(message, args);
-        LOGGER.info(formatted);
+        info(formatted);
         chat(formatted, ChatFormatting.GRAY);
     }
 
     /** Logs to the game log and to chat in green. */
     public static void success(String message, Object... args) {
         String formatted = format(message, args);
-        LOGGER.info(formatted);
+        info(formatted);
         chat(formatted, ChatFormatting.GREEN);
     }
 
@@ -79,7 +97,29 @@ public final class AutoApply {
         } else {
             LOGGER.warn(formatted);
         }
+        appendFile("WARN", formatted, error);
         chat(formatted, ChatFormatting.RED);
+    }
+
+    /**
+     * Like {@link #warn(String, Object...)} but without a chat message. Used for
+     * expected noise such as a cache file that cannot be deleted yet.
+     */
+    public static void warnQuiet(String message, Object... args) {
+        Object[] formatArgs = args;
+        Throwable error = null;
+        if (args.length > 0 && args[args.length - 1] instanceof Throwable throwable) {
+            error = throwable;
+            formatArgs = Arrays.copyOf(args, args.length - 1);
+        }
+
+        String formatted = format(message, formatArgs);
+        if (error != null) {
+            LOGGER.warn(formatted, error);
+        } else {
+            LOGGER.warn(formatted);
+        }
+        appendFile("WARN", formatted, error);
     }
 
     /**
@@ -98,6 +138,7 @@ public final class AutoApply {
     public static void progress(String message, Object... args) {
         String formatted = format(message, args);
         LOGGER.info(formatted);
+        appendFile("INFO", formatted, null);
 
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) return;
@@ -105,6 +146,56 @@ public final class AutoApply {
             if (mc.player == null || mc.gui == null) return;
             mc.gui.setOverlayMessage(Component.literal(formatted).withStyle(ChatFormatting.GOLD), false);
         });
+    }
+
+    /**
+     * Appends to {@code wynnresources/wynnresources.log}. Failures here are
+     * ignored on purpose: logging must never break the mod.
+     */
+    private static void appendFile(String level, String message, Throwable error) {
+        Path file = AutoApplyPaths.logFile();
+        synchronized (LOG_LOCK) {
+            try {
+                Files.createDirectories(file.getParent());
+                rotateLog(file);
+
+                StringBuilder entry = new StringBuilder(128);
+                entry.append('[')
+                        .append(LocalDateTime.now().format(LOG_TIME))
+                        .append("] [")
+                        .append(level)
+                        .append("] ")
+                        .append(message)
+                        .append(System.lineSeparator());
+
+                if (error != null) {
+                    StringWriter stack = new StringWriter();
+                    error.printStackTrace(new PrintWriter(stack));
+                    entry.append(stack);
+                    if (!stack.toString().endsWith(System.lineSeparator())) {
+                        entry.append(System.lineSeparator());
+                    }
+                }
+
+                Files.writeString(
+                        file,
+                        entry,
+                        StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE,
+                        StandardOpenOption.APPEND);
+            } catch (Exception ignored) {
+                // Never let a full disk or locked log file break the game.
+            }
+        }
+    }
+
+    private static void rotateLog(Path file) throws java.io.IOException {
+        if (Files.isRegularFile(file) && Files.size(file) > LOG_MAX_BYTES) {
+            Files.move(
+                    file,
+                    file.resolveSibling(file.getFileName() + ".1"),
+                    StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     private static Component hover(String... lines) {

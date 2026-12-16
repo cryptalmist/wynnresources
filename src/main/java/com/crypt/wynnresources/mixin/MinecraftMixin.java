@@ -19,5 +19,6 @@ public abstract class MinecraftMixin {
                             shift = At.Shift.AFTER))
     private void wynnresources$afterLoadSelectedResourcePacks(CallbackInfo ci) {
         AutoApply.service().preload();
+        AutoApply.service().cleanupOnStartup();
     }
 }

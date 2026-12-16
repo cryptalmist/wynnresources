@@ -10,8 +10,10 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 public final class AutoApplyService {
@@ -88,9 +90,17 @@ public final class AutoApplyService {
 
         if (config.autoApply) {
             mc.execute(() -> {
-                if (ensureSelected(hash) && mc.level != null) {
-                    mc.reloadResourcePacks();
+                boolean applied = ensureSelected(hash);
+                if (!applied) {
+                    cleanCache(mc, false);
+                    return;
                 }
+                if (mc.level == null) {
+                    cleanCache(mc, false);
+                    return;
+                }
+                mc.reloadResourcePacks()
+                        .whenComplete((ignored, error) -> mc.execute(() -> cleanCache(mc, false)));
             });
         }
 
@@ -202,15 +212,50 @@ public final class AutoApplyService {
                     "URL: " + state.url,
                     "File: " + AutoApplyPaths.cachedPack(hash));
 
-            // Swap the selection to the new file before pruning the old one, so
-            // the currently selected entry is still resolvable during the swap.
+            // Swap the selection to the new file before the old one is cleaned.
             boolean shouldSelect = config.autoApply || manualApplyPending;
             manualApplyPending = false;
             boolean applied = shouldSelect && ensureSelected(hash);
-            PackCache.prune(hash);
 
-            if (applied) {
-                mc.reloadResourcePacks();
+            if (!applied) {
+                cleanCache(mc, false);
+                return;
+            }
+
+            // Deleting a pack that is still open fails on Windows, and packs stay
+            // open until the reload finished. Clean up afterwards so the deleted
+            // file also disappears from the pack screen right away.
+            mc.reloadResourcePacks()
+                    .whenComplete((ignored, error) -> mc.execute(() -> cleanCache(mc, false)));
+        });
+    }
+
+    /** Removes packs left over from an update whose file could not be deleted. */
+    public void cleanupOnStartup() {
+        if (!config.enabled) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+        cleanCache(mc, false);
+    }
+
+    /** Manual cache cleanup used by /wynnresources clean. */
+    public void cleanCacheNow() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+
+        mc.execute(() -> {
+            boolean removed = cleanCache(mc, true);
+            if (removed) {
+                AutoApply.chat(
+                        "Old cached packs deleted",
+                        ChatFormatting.GREEN,
+                        "Packs that are still selected are always kept.");
+            } else {
+                AutoApply.chat(
+                        "Cache is already clean",
+                        ChatFormatting.GRAY,
+                        "No unused cached packs were found.");
             }
         });
     }
@@ -245,7 +290,8 @@ public final class AutoApplyService {
         state.autoSelected = true;
         state.save();
         persist(mc, repository, selected);
-        mc.reloadResourcePacks();
+        mc.reloadResourcePacks()
+                .whenComplete((ignored, error) -> mc.execute(() -> cleanCache(mc, false)));
         AutoApply.chat(
                 "Pack " + shortHash(state.hash) + " applied",
                 ChatFormatting.GREEN,
@@ -262,10 +308,68 @@ public final class AutoApplyService {
         boolean cached = !state.hash.isEmpty() && Files.isRegularFile(AutoApplyPaths.cachedPack(state.hash));
         return "enabled=" + config.enabled
                 + " autoApply=" + config.autoApply
+                + " autoClean=" + config.autoCleanCache
+                + " keepOld=" + config.cacheKeepOld
                 + " cached=" + cached
                 + " selected=" + isPreloadedPackSelected()
                 + " hash=" + (state.hash.isEmpty() ? "-" : shortHash(state.hash))
                 + " url=" + (state.url.isEmpty() ? "-" : state.url);
+    }
+
+    /**
+     * Applies the cleanup policy. Selected packs are protected, so a pack the
+     * user still has enabled is never deleted behind their back.
+     *
+     * @param manual true for /wynnresources clean: ignore the keep-old setting
+     * @return true when at least one file was deleted
+     */
+    private boolean cleanCache(Minecraft mc, boolean manual) {
+        try {
+            PackRepository repository = mc.getResourcePackRepository();
+
+            if (!manual && !config.autoCleanCache) {
+                PackCache.cleanupPartials();
+                return false;
+            }
+
+            Set<String> protect = selectedHashes(repository);
+            if (!state.hash.isEmpty()) {
+                protect.add(state.hash);
+            }
+
+            int keepOld = manual ? 0 : config.cacheKeepOld;
+            boolean removed = PackCache.prune(state.hash, keepOld, protect);
+            if (removed) {
+                // The repository still lists the deleted files until it rescans.
+                repository.reload();
+                syncOptions(mc, repository);
+            }
+            return removed;
+        } catch (Exception e) {
+            AutoApply.warnQuiet("[wynnresources] Cache cleanup failed", e);
+            return false;
+        }
+    }
+
+    private static Set<String> selectedHashes(PackRepository repository) {
+        Set<String> hashes = new HashSet<>();
+        for (String id : repository.getSelectedIds()) {
+            if (id.startsWith(AutoApplyPackProvider.PREFIX)
+                    && id.length() > AutoApplyPackProvider.PREFIX.length()) {
+                hashes.add(id.substring(AutoApplyPackProvider.PREFIX.length()));
+            }
+        }
+        return hashes;
+    }
+
+    /** Keeps options.resourcePacks in sync after the repository dropped ids. */
+    private void syncOptions(Minecraft mc, PackRepository repository) {
+        List<String> applied = List.copyOf(repository.getSelectedIds());
+        if (applied.equals(mc.options.resourcePacks)) return;
+
+        mc.options.resourcePacks.clear();
+        mc.options.resourcePacks.addAll(applied);
+        mc.options.save();
     }
 
     private boolean ensureSelected(String hash) {

@@ -16,6 +16,10 @@ public final class AutoApplyConfig {
     public boolean autoApply = true;
     public boolean logProgress = true;
     public String serverFilter = "wynncraft.com";
+    /** Delete old cached pack versions automatically. */
+    public boolean autoCleanCache = true;
+    /** How many older pack versions to keep when cleaning (0 = only the current one). */
+    public int cacheKeepOld = 0;
 
     public static AutoApplyConfig load() {
         if (!Files.isRegularFile(PATH)) {
@@ -26,7 +30,9 @@ public final class AutoApplyConfig {
 
         try (var reader = Files.newBufferedReader(PATH)) {
             AutoApplyConfig config = GSON.fromJson(reader, AutoApplyConfig.class);
-            return config == null ? new AutoApplyConfig() : config;
+            if (config == null) return new AutoApplyConfig();
+            if (config.cacheKeepOld < 0) config.cacheKeepOld = 0;
+            return config;
         } catch (Exception e) {
             AutoApply.warn("[wynnresources] Failed to read config, using defaults", e);
             return new AutoApplyConfig();

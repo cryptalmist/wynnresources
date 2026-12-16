@@ -14,4 +14,9 @@ public final class AutoApplyPaths {
     public static Path cachedPack(String hash) {
         return cacheDir().resolve(hash + ".zip");
     }
+
+    /** Plain-text log next to the cache, so users do not have to dig through latest.log. */
+    public static Path logFile() {
+        return cacheDir().resolve("wynnresources.log");
+    }
 }

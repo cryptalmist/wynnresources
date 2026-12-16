@@ -1,6 +1,8 @@
 package com.crypt.wynnresources.command;
 
 import com.crypt.wynnresources.AutoApply;
+import com.crypt.wynnresources.AutoApplyPaths;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -25,7 +27,22 @@ public final class AutoApplyCommand {
                         .then(ClientCommandManager.literal("manual")
                                 .executes(context -> setAutoApply(context.getSource(), false)))
                         .then(ClientCommandManager.literal("auto")
-                                .executes(context -> setAutoApply(context.getSource(), true)))));
+                                .executes(context -> setAutoApply(context.getSource(), true)))
+                        .then(ClientCommandManager.literal("clean")
+                                .executes(context -> clean(context.getSource())))
+                        .then(ClientCommandManager.literal("autoclean")
+                                .then(ClientCommandManager.literal("on")
+                                        .executes(context -> setAutoClean(context.getSource(), true)))
+                                .then(ClientCommandManager.literal("off")
+                                        .executes(context -> setAutoClean(context.getSource(), false))))
+                        .then(ClientCommandManager.literal("keep")
+                                .then(ClientCommandManager.argument(
+                                                "count", IntegerArgumentType.integer(0, 99))
+                                        .executes(context -> setKeep(
+                                                context.getSource(),
+                                                IntegerArgumentType.getInteger(context, "count")))))
+                        .then(ClientCommandManager.literal("log")
+                                .executes(context -> logPath(context.getSource())))));
     }
 
     private static int status(FabricClientCommandSource source) {
@@ -49,6 +66,36 @@ public final class AutoApplyCommand {
 
     private static int apply(FabricClientCommandSource source) {
         AutoApply.service().applyNow();
+        return 1;
+    }
+
+    private static int clean(FabricClientCommandSource source) {
+        AutoApply.service().cleanCacheNow();
+        return 1;
+    }
+
+    private static int setAutoClean(FabricClientCommandSource source, boolean value) {
+        AutoApply.config().autoCleanCache = value;
+        AutoApply.config().save();
+        feedback(
+                source,
+                "autoCleanCache=" + value + (value ? " (keeps " + AutoApply.config().cacheKeepOld + " old)" : ""),
+                value ? ChatFormatting.GREEN : ChatFormatting.YELLOW);
+        return 1;
+    }
+
+    private static int setKeep(FabricClientCommandSource source, int count) {
+        AutoApply.config().cacheKeepOld = count;
+        AutoApply.config().save();
+        feedback(
+                source,
+                "cacheKeepOld=" + count + " (plus the pack in use)",
+                ChatFormatting.GREEN);
+        return 1;
+    }
+
+    private static int logPath(FabricClientCommandSource source) {
+        feedback(source, "Log: " + AutoApplyPaths.logFile(), ChatFormatting.GRAY);
         return 1;
     }
 
