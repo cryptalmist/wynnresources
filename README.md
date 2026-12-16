@@ -7,6 +7,17 @@ can reorder, enable or disable.
 > **AI-assisted project:** this mod was written with AI coding tools. See the
 > [AI disclaimer](#ai-disclaimer) before using it.
 
+## Why this exists
+
+Wynntils has an auto-apply resource pack feature, but for me it sometimes failed
+to keep the Wynncraft pack applied on join — the pack ended up unselected or
+vanilla handled the push instead. I wanted something that reliably caches the
+pack, always answers the push itself, and gives me control over the cached
+versions, so I built this small standalone mod with AI assistance.
+
+It is not meant to replace Wynntils; it only handles the resource pack and can be
+used alongside it.
+
 ## What it does
 
 1. When Wynncraft pushes its resource pack, records the URL and SHA-1 hash in
