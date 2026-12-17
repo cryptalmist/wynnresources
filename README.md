@@ -81,12 +81,15 @@ mirrored to `wynnresources/wynnresources.log`.
 
 ### 7. Export
 
-`/wynnresources export` verifies the current cached zip's SHA-1 and copies it to
-`resourcepacks/Wynncraft Resource Pack (<short hash>).zip`, then reloads the pack
-repository so the copy appears in the resource pack screen like any other pack.
-It is the original Wynncraft zip, so it can be enabled alongside or without the
-mod, shared, or kept as a backup. If the cached file is corrupt, the mod starts
-a fresh download instead of exporting it.
+`/wynnresources export` verifies the current cached zip's SHA-1 and rebuilds it as
+a standard zip at `resourcepacks/Wynncraft Resource Pack (<short hash>).zip`.
+Wynncraft's CDN archive has stripped local headers and unusual central directory
+fields that Java's `ZipFile` accepts but normal unzip tools like 7-Zip reject,
+so export copies the entries through `ZipOutputStream` instead of copying the
+file. The archive is then a normal resource pack that can be extracted, shared,
+or enabled with or without the mod. The pack repository is reloaded so the copy
+appears in the resource pack screen like any other pack. If the cached file is
+corrupt, the mod starts a fresh download instead of exporting it.
 
 ## Config
 

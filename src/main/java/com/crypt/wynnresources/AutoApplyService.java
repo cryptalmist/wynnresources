@@ -6,18 +6,24 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 
+import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 public final class AutoApplyService {
     private final AutoApplyConfig config;
@@ -306,11 +312,17 @@ public final class AutoApplyService {
 
                 Files.createDirectories(target.getParent());
                 Path temp = target.resolveSibling(target.getFileName() + ".part");
-                Files.copy(source, temp, StandardCopyOption.REPLACE_EXISTING);
+                int files;
                 try {
+                    Files.deleteIfExists(temp);
+                    files = writeStandardZip(source, temp);
                     Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException e) {
-                    Files.deleteIfExists(temp);
+                    try {
+                        Files.deleteIfExists(temp);
+                    } catch (IOException ignored) {
+                        // Keep the original error; the leftover .part is harmless.
+                    }
                     throw e;
                 }
 
@@ -323,12 +335,46 @@ public final class AutoApplyService {
                             "Exported pack " + shortHash(hash) + " to resourcepacks",
                             ChatFormatting.GREEN,
                             "File: " + target,
+                            "Rebuilt as a standard zip (" + files + " files).",
                             "It now appears in the resource pack screen as a normal pack.");
                 });
             } catch (Exception e) {
                 AutoApply.warn("[wynnresources] Could not export pack: {}", e.toString());
             }
         });
+    }
+
+    /**
+     * Rebuilds a cached pack as a standard zip. Wynncraft's CDN archive has
+     * stripped local headers and unusual central directory fields: Java's
+     * {@link ZipFile} reads it, but 7-Zip and other normal unzip tools reject
+     * it. Writing the entries through {@link ZipOutputStream} produces a plain
+     * zip that every tool can extract.
+     */
+    private static int writeStandardZip(Path source, Path target) throws IOException {
+        int files = 0;
+        try (ZipFile zip = new ZipFile(source.toFile());
+                ZipOutputStream out = new ZipOutputStream(
+                        new BufferedOutputStream(Files.newOutputStream(target)))) {
+            byte[] buffer = new byte[64 * 1024];
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                String name = entry.getName();
+                if (name.endsWith("/")) continue;
+
+                out.putNextEntry(new ZipEntry(name));
+                try (InputStream in = zip.getInputStream(entry)) {
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, read);
+                    }
+                }
+                out.closeEntry();
+                files++;
+            }
+        }
+        return files;
     }
 
     /** Selects the cached pack again, keeping its current slot when possible. */
