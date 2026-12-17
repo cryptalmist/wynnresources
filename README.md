@@ -79,6 +79,15 @@ Download progress is a `SystemToast` updated through
 messages stay short, with the hash, URL and file path on hover. Everything is
 mirrored to `wynnresources/wynnresources.log`.
 
+### 7. Export
+
+`/wynnresources export` verifies the current cached zip's SHA-1 and copies it to
+`resourcepacks/Wynncraft Resource Pack (<short hash>).zip`, then reloads the pack
+repository so the copy appears in the resource pack screen like any other pack.
+It is the original Wynncraft zip, so it can be enabled alongside or without the
+mod, shared, or kept as a backup. If the cached file is corrupt, the mod starts
+a fresh download instead of exporting it.
+
 ## Config
 
 `config/wynnresources.json`:
@@ -104,6 +113,7 @@ In-game (client):
 - `/wynnresources enable|disable`
 - `/wynnresources auto|manual`
 - `/wynnresources apply`
+- `/wynnresources export` — copy the current pack to `resourcepacks/` as a normal resource pack file
 - `/wynnresources clean` — delete every cached pack that is not in use
 - `/wynnresources autoclean on|off`
 - `/wynnresources keep <count>` — how many old versions auto-clean keeps

@@ -24,6 +24,8 @@ public final class AutoApplyCommand {
                                 .executes(context -> setEnabled(context.getSource(), false)))
                         .then(ClientCommandManager.literal("apply")
                                 .executes(context -> apply(context.getSource())))
+                        .then(ClientCommandManager.literal("export")
+                                .executes(context -> export(context.getSource())))
                         .then(ClientCommandManager.literal("manual")
                                 .executes(context -> setAutoApply(context.getSource(), false)))
                         .then(ClientCommandManager.literal("auto")
@@ -66,6 +68,11 @@ public final class AutoApplyCommand {
 
     private static int apply(FabricClientCommandSource source) {
         AutoApply.service().applyNow();
+        return 1;
+    }
+
+    private static int export(FabricClientCommandSource source) {
+        AutoApply.service().exportNow();
         return 1;
     }
 

@@ -6,15 +6,18 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public final class AutoApplyService {
     private final AutoApplyConfig config;
@@ -256,6 +259,74 @@ public final class AutoApplyService {
                         "Cache is already clean",
                         ChatFormatting.GRAY,
                         "No unused cached packs were found.");
+            }
+        });
+    }
+
+    /**
+     * Copies the current cached pack into {@code resourcepacks/} so it can be
+     * selected, shared or kept as a normal resource pack without the mod.
+     */
+    public void exportNow() {
+        if (state.hash.isEmpty()) {
+            AutoApply.warn("No pack captured yet - join Wynncraft once first");
+            return;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+
+        String hash = state.hash;
+        String url = state.url;
+        Path source = AutoApplyPaths.cachedPack(hash);
+        if (!Files.isRegularFile(source)) {
+            AutoApply.chat(
+                    "Pack " + shortHash(hash) + " is not downloaded yet",
+                    ChatFormatting.YELLOW,
+                    "Run /wynnresources apply to download it first.");
+            return;
+        }
+
+        Path target = AutoApplyPaths.exportedPack(hash);
+        CompletableFuture.runAsync(() -> {
+            try {
+                if (!Sha1.matches(source, hash)) {
+                    AutoApply.warnQuiet(
+                            "[wynnresources] Cached pack {} is corrupt; cannot export it",
+                            shortHash(hash));
+                    AutoApply.chat(
+                            "Pack " + shortHash(hash) + " is corrupt - downloading it again",
+                            ChatFormatting.YELLOW,
+                            "Hash: " + hash);
+                    if (url != null && !url.isBlank()) {
+                        PackDownloader.download(url, hash);
+                    }
+                    return;
+                }
+
+                Files.createDirectories(target.getParent());
+                Path temp = target.resolveSibling(target.getFileName() + ".part");
+                Files.copy(source, temp, StandardCopyOption.REPLACE_EXISTING);
+                try {
+                    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException e) {
+                    Files.deleteIfExists(temp);
+                    throw e;
+                }
+
+                AutoApply.info("[wynnresources] Exported pack {} to {}", hash, target);
+                mc.execute(() -> {
+                    PackRepository repository = mc.getResourcePackRepository();
+                    repository.reload();
+                    syncOptions(mc, repository);
+                    AutoApply.chat(
+                            "Exported pack " + shortHash(hash) + " to resourcepacks",
+                            ChatFormatting.GREEN,
+                            "File: " + target,
+                            "It now appears in the resource pack screen as a normal pack.");
+                });
+            } catch (Exception e) {
+                AutoApply.warn("[wynnresources] Could not export pack: {}", e.toString());
             }
         });
     }
